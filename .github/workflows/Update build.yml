@@ -1,11 +1,21 @@
-name: Build APK
+name: Build APK v2
 on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o AutoTexto-proyecto.zip -d proj
+      - name: Descomprimir
+        run: |
+          ls -la
+          mkdir -p proj
+          Z=$(ls *.zip | grep -i proyecto | head -1)
+          unzip -o "$Z" -d proj
+          for z in $(find proj -name "*.zip"); do unzip -o "$z" -d proj; done
+          find proj -maxdepth 4 | head -50
+          D=$(dirname "$(find proj -name settings.gradle.kts | head -1)")
+          echo "PROJ=$D" >> $GITHUB_ENV
+          echo "Proyecto en: $D"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -13,9 +23,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - run: gradle assembleDebug --no-daemon
-        working-directory: proj
+      - name: Compilar
+        run: |
+          cd "$PROJ"
+          gradle assembleDebug --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/out/"
       - uses: actions/upload-artifact@v4
         with:
           name: AutoTexto-apk
-          path: proj/build/outputs/apk/debug/*.apk
+          path: out/*.apk
